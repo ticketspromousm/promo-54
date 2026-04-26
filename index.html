@@ -1,0 +1,486 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>PROMO 54 - SISTEMA ÉLITE LAREZ</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://unpkg.com/html5-qrcode"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/PapaParse/5.3.2/papaparse.min.js"></script>
+    <script src="https://cdn.socket.io/4.7.2/socket.io.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;700;900&display=swap');
+        body { font-family: 'Inter', sans-serif; background-color: #050505; color: white; -webkit-tap-highlight-color: transparent; }
+        .hidden { display: none !important; }
+        .premium-card { background: linear-gradient(145deg, #111, #000); border: 1px solid #222; }
+        .tipo-general { background-color: #ef4444 !important; }
+        .tipo-vip-normal { background-color: #4c1d95 !important; }
+        .tipo-vip-premium-unidad { background-color: #2563eb !important; }
+        .tipo-mesas-vip-premium { background-color: #166534 !important; }
+        .checkbox-large { width: 32px; height: 32px; accent-color: #eab308; cursor: pointer; }
+        #reader { width: 100%; border-radius: 24px; overflow: hidden; border: 2px solid #333; }
+        .nro-visible { font-size: 1.5rem; color: #eab308; font-weight: 900; font-style: italic; }
+        .modal-animate { animation: slideUp 0.3s ease-out; }
+        @keyframes slideUp { from { transform: translateY(100%); } to { transform: translateY(0); } }
+        /* Ocultar barra de scroll en los filtros */
+        .no-scrollbar::-webkit-scrollbar { display: none; }
+        .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+    </style>
+</head>
+<body class="min-h-screen pb-32">
+
+    <button id="btn-reintentar" onclick="reintentarCola()" class="hidden fixed top-24 right-5 bg-red-600 text-white px-4 py-2 rounded-full font-black text-xs shadow-xl z-50 animate-pulse border border-red-400">
+        ⚠️ <span id="queue-count">0</span> PENDIENTES
+    </button>
+
+    <div id="login-screen" class="fixed inset-0 z-[1000] bg-black flex items-center justify-center px-6">
+        <div class="premium-card p-10 rounded-[2.5rem] w-full max-w-sm text-center shadow-2xl shadow-yellow-500/10">
+            <h1 class="text-5xl font-black text-yellow-500 mb-2 italic tracking-tighter uppercase leading-none">PROMO 54<br><span class="text-3xl text-white">BY LAREZ</span></h1>
+            
+            <div id="pass-area">
+                <input type="password" id="pass-input" class="w-full p-5 bg-zinc-900 rounded-2xl border border-zinc-800 mb-5 text-center text-xl font-bold outline-none focus:border-yellow-500 text-yellow-500" placeholder="PASSWORD">
+                <button onclick="checkLogin()" class="w-full bg-yellow-500 text-black font-black py-5 rounded-2xl text-xl uppercase italic hover:bg-yellow-400 transition-colors">Verificar</button>
+            </div>
+            
+            <div id="staff-area" class="hidden mt-4">
+                <p class="text-zinc-500 font-black mb-4 uppercase text-[10px] tracking-widest">IDENTIFICACIÓN STAFF</p>
+                <div class="grid gap-3">
+                    <button onclick="selectStaff('Daniel Larez')" class="bg-zinc-800 p-4 rounded-xl font-black uppercase hover:bg-yellow-500 hover:text-black transition-colors border border-zinc-700">Daniel Larez</button>
+                    <button onclick="selectStaff('Juan Brito')" class="bg-zinc-800 p-4 rounded-xl font-black uppercase hover:bg-yellow-500 hover:text-black transition-colors border border-zinc-700">Juan Brito</button>
+                    <button onclick="selectStaff('Marcel Chacal')" class="bg-zinc-800 p-4 rounded-xl font-black uppercase hover:bg-yellow-500 hover:text-black transition-colors border border-zinc-700">Marcel Chacal</button>
+                    <button onclick="selectStaff('Mariluz Rodríguez')" class="bg-zinc-800 p-4 rounded-xl font-black uppercase hover:bg-yellow-500 hover:text-black transition-colors border border-zinc-700">Mariluz Rodríguez</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div id="main-app" class="hidden">
+        
+        <header class="p-6 bg-black border-b border-zinc-800 sticky top-0 z-50 shadow-2xl">
+            <div class="flex justify-between items-center mb-4">
+                <div>
+                    <h2 class="font-black text-2xl text-yellow-500 italic leading-none uppercase">SISTEMA ÉLITE</h2>
+                    <p id="staff-tag" class="text-[10px] text-zinc-500 font-black uppercase tracking-widest mt-1 italic">STAFF: Cargando...</p>
+                </div>
+                <div id="counter" class="bg-blue-600 px-5 py-2 rounded-full text-xs font-black shadow-lg italic uppercase tracking-wider">0 / 0 ADENTRO</div>
+            </div>
+            <div id="stats-bar" class="grid grid-cols-4 gap-2 border-t border-zinc-800 pt-3">
+                <div class="text-center"><p class="text-[9px] text-zinc-500 font-black tracking-widest">GEN</p><p id="stat-gen" class="text-sm font-black text-red-500">0/0</p></div>
+                <div class="text-center"><p class="text-[9px] text-zinc-500 font-black tracking-widest">VIP</p><p id="stat-vip" class="text-sm font-black text-purple-500">0/0</p></div>
+                <div class="text-center"><p class="text-[9px] text-zinc-500 font-black tracking-widest">PREM</p><p id="stat-prem" class="text-sm font-black text-blue-500">0/0</p></div>
+                <div class="text-center"><p class="text-[9px] text-zinc-500 font-black tracking-widest">MESAS</p><p id="stat-mesas" class="text-sm font-black text-green-500">0/0</p></div>
+            </div>
+        </header>
+
+        <main class="p-5 max-w-2xl mx-auto pb-32">
+            
+            <div id="tab-scan" class="space-y-6">
+                <div id="reader" class="shadow-2xl shadow-yellow-500/5"></div>
+                <button onclick="startScanner()" class="w-full bg-blue-600 py-5 rounded-3xl font-black text-xl italic flex items-center justify-center gap-3 active:scale-95 transition-transform uppercase shadow-lg shadow-blue-900/50">📷 Activar Cámara</button>
+                
+                <div class="flex gap-3">
+                    <input type="text" id="manual-input" placeholder="CÓDIGO QR MANUAL..." class="flex-1 p-5 bg-zinc-900 rounded-2xl border border-zinc-800 uppercase font-black outline-none focus:border-yellow-500 text-yellow-500 text-center tracking-widest">
+                    <button onclick="validarEntrada(document.getElementById('manual-input').value)" class="bg-zinc-800 px-8 rounded-2xl font-black text-yellow-500 italic uppercase border border-zinc-700 active:bg-zinc-700">OK</button>
+                </div>
+                
+                <div id="resultado" class="space-y-4 transition-all"></div>
+                
+                <div class="mt-8 bg-zinc-900/50 p-5 rounded-3xl border border-zinc-800">
+                    <p class="text-[10px] text-zinc-500 font-black uppercase tracking-widest mb-4 italic flex justify-between items-center"><span>Últimos Ingresos</span> <span class="text-yellow-500">Live 🔴</span></p>
+                    <ul id="history-list" class="space-y-2">
+                        <li class="text-center text-zinc-600 text-xs font-bold py-4">Esperando escaneos...</li>
+                    </ul>
+                </div>
+            </div>
+<div id="tab-list" class="hidden space-y-4">
+                <input type="text" id="search-list" onkeyup="renderList()" placeholder="BUSCAR NOMBRE, CÉDULA O QR..." class="w-full p-6 bg-zinc-900 rounded-3xl border border-zinc-800 text-lg font-bold outline-none focus:border-yellow-500 shadow-2xl transition-all">
+                
+                <div class="flex gap-2 mb-2 overflow-x-auto pb-2 no-scrollbar">
+                    <button onclick="cambiarFiltro('todos')" id="filter-todos" class="bg-yellow-500 text-black px-5 py-2 rounded-full text-[10px] font-black uppercase italic whitespace-nowrap active:scale-95 transition-transform">TODOS</button>
+                    <button onclick="cambiarFiltro('ausentes')" id="filter-ausentes" class="bg-zinc-800 text-zinc-500 px-5 py-2 rounded-full text-[10px] font-black uppercase italic whitespace-nowrap active:scale-95 transition-transform">AUSENTES</button>
+                    <button onclick="cambiarFiltro('adentro')" id="filter-adentro" class="bg-zinc-800 text-zinc-500 px-5 py-2 rounded-full text-[10px] font-black uppercase italic whitespace-nowrap active:scale-95 transition-transform">ADENTRO</button>
+                </div>
+
+                <div id="lista-container" class="bg-zinc-900/50 rounded-3xl border border-zinc-800 overflow-hidden shadow-2xl">
+                    <table class="w-full text-left">
+                        <tbody id="lista-body" class="divide-y divide-zinc-800/50">
+                            </tbody>
+                    </table>
+                </div>
+            </div>
+
+            <div id="tab-sellers" class="hidden space-y-4">
+                <div class="text-center mb-6"><h2 class="text-3xl font-black italic tracking-tighter uppercase text-white">Rendimiento <span class="text-yellow-500">Staff</span></h2></div>
+                <div id="vendedores-container" class="space-y-3">
+                    </div>
+            </div>
+
+            <div id="tab-report" class="hidden space-y-6">
+                <div class="premium-card p-8 rounded-[3rem] border-zinc-800">
+                    <div class="text-center mb-8"><h2 class="text-3xl font-black italic tracking-tighter uppercase text-white">Analítica <span class="text-blue-500">en Vivo</span></h2></div>
+                    <div class="space-y-8">
+                        <div class="bg-zinc-900 p-6 rounded-3xl border border-zinc-800 shadow-xl">
+                            <p class="text-[10px] text-zinc-500 font-black uppercase text-center mb-4 tracking-widest">Flujo de Entrada (Minuto a Minuto)</p>
+                            <canvas id="chart-flujo"></canvas>
+                        </div>
+                        <div class="bg-zinc-900 p-6 rounded-3xl border border-zinc-800 shadow-xl">
+                            <p class="text-[10px] text-zinc-500 font-black uppercase text-center mb-4 tracking-widest">Ventas por Categoría</p>
+                            <canvas id="chart-tipo"></canvas>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div id="tab-settings" class="hidden space-y-6 text-center">
+                <div class="premium-card p-8 rounded-[3rem] border-zinc-800 shadow-2xl">
+                    <button onclick="sincronizarConGoogle()" class="w-full bg-green-600 hover:bg-green-500 text-white font-black py-5 rounded-2xl mb-6 italic uppercase shadow-lg transition-colors">Sincronizar Cloud</button>
+                    <button onclick="resetAsistencia()" class="text-red-500 py-4 font-black uppercase tracking-widest text-[10px] opacity-50 block w-full hover:opacity-100 transition-opacity">Reiniciar Datos Locales</button>
+                </div>
+                <p class="text-[9px] text-zinc-700 font-bold uppercase italic mt-4">SISTEMA ÉLITE V2.0 - DESARROLLADO PARA DANIEL LAREZ</p>
+            </div>
+        </main>
+
+        <nav class="fixed bottom-6 left-1/2 -translate-x-1/2 w-[95%] max-w-md bg-zinc-900/90 backdrop-blur-3xl border border-zinc-700/50 rounded-[2.5rem] p-3 flex justify-around shadow-2xl z-[100]">
+            <button onclick="showTab('scan')" id="btn-scan" class="text-yellow-500 flex flex-col items-center transition-all p-2 rounded-2xl hover:bg-zinc-800"><span class="text-2xl mb-1">📷</span><span class="text-[8px] font-black uppercase tracking-tighter">Escáner</span></button>
+            <button onclick="showTab('list')" id="btn-list" class="text-zinc-500 flex flex-col items-center transition-all p-2 rounded-2xl hover:bg-zinc-800"><span class="text-2xl mb-1">📋</span><span class="text-[8px] font-black uppercase tracking-tighter">Lista</span></button>
+            <button onclick="showTab('sellers')" id="btn-sellers" class="text-zinc-500 flex flex-col items-center transition-all p-2 rounded-2xl hover:bg-zinc-800"><span class="text-2xl mb-1">👔</span><span class="text-[8px] font-black uppercase tracking-tighter">Staff</span></button>
+            <button onclick="showTab('report')" id="btn-report" class="text-zinc-500 flex flex-col items-center transition-all p-2 rounded-2xl hover:bg-zinc-800"><span class="text-2xl mb-1">📊</span><span class="text-[8px] font-black uppercase tracking-tighter">Data</span></button>
+            <button onclick="showTab('settings')" id="btn-settings" class="text-zinc-500 flex flex-col items-center transition-all p-2 rounded-2xl hover:bg-zinc-800"><span class="text-2xl mb-1">⚙️</span><span class="text-[8px] font-black uppercase tracking-tighter">Ajustes</span></button>
+        </nav>
+    </div>
+
+    <div id="modal" class="hidden fixed inset-0 z-[2000] bg-black/90 backdrop-blur-sm flex items-end sm:items-center justify-center">
+        <div class="modal-animate w-full sm:max-w-md bg-zinc-950 border-t sm:border border-zinc-800 rounded-t-[3rem] sm:rounded-[3rem] p-8 shadow-2xl pb-12 sm:pb-8 relative">
+            <button onclick="closeModal()" class="absolute top-6 right-6 text-zinc-500 hover:text-white bg-zinc-900 rounded-full p-2 w-10 h-10 flex items-center justify-center font-black transition-colors">✕</button>
+            
+            <div id="modal-content" class="space-y-6">
+                </div>
+            
+            <div class="mt-6">
+                <button onclick="closeModal()" class="w-full bg-zinc-900 border border-zinc-800 text-white font-black py-4 rounded-2xl uppercase text-xs tracking-widest hover:bg-zinc-800 transition-colors">Cerrar Ficha</button>
+            </div>
+        </div>
+    </div>
+
+    <audio id="snd-ok" src="https://www.myinstants.com/media/sounds/success-bell.mp3"></audio>
+    <audio id="snd-warn" src="https://www.myinstants.com/media/sounds/error-1.mp3"></audio>
+    <audio id="snd-err" src="https://www.myinstants.com/media/sounds/buzzer.mp3"></audio>
+
+    <script>// --- 1. CONFIGURACIÓN Y VARIABLES DE ESTADO ---
+        const CLOUD_URL = 'https://docs.google.com/spreadsheets/d/e/2PACX-1vQ9VkodvYq8YalSmkxoiNM4Jo2No2_qJB_uM6EdNb1cF09LXnyU3Uih-iE2PTiCbpFedfnXY8sSWiSL/pub?gid=0&single=true&output=csv';
+        const RENDER_URL = 'https://servidor-promo-54.onrender.com';
+      
+        const STAFF_AUTH = {
+            "31175825": "Daniel Larez",
+            "30050799": "Juan Brito",
+            "28717863": "Marcel Chacal",
+            "16927235": "Mariluz Rodríguez"
+        };
+
+        let db = JSON.parse(localStorage.getItem('p54_db_final')) || {};
+        let socket = io(RENDER_URL);
+        let staffName = sessionStorage.getItem('staffName') || "";
+        let pendingQueue = JSON.parse(localStorage.getItem('p54_queue')) || [];
+        let filtroLista = 'todos';
+        let html5QrCode;
+
+        // --- 2. SEGURIDAD Y ACCESO ---
+        function checkLogin() {
+            const pass = document.getElementById('pass-input').value;
+            if (pass === 'america2003') {
+                document.getElementById('pass-area').classList.add('hidden');
+                document.getElementById('staff-area').classList.remove('hidden');
+            } else {
+                document.getElementById('snd-err').play();
+                alert("CONTRASEÑA INCORRECTA");
+            }
+        }
+
+        function selectStaff(name) {
+            const cedula = prompt(`HOLA ${name.toUpperCase()}, INGRESA TU CÉDULA PARA VALIDAR:`);
+            if (STAFF_AUTH[cedula] === name) {
+                staffName = name;
+                sessionStorage.setItem('auth', 'true');
+                sessionStorage.setItem('staffName', staffName);
+                document.getElementById('login-screen').classList.add('hidden');
+                document.getElementById('main-app').classList.remove('hidden');
+                document.getElementById('staff-tag').innerText = "STAFF: " + staffName;
+                initApp();
+            } else {
+                alert("CÉDULA NO AUTORIZADA");
+            }
+        }
+
+        function initApp() {
+            sincronizarConGoogle();
+            actualizarContador();
+            if (sessionStorage.getItem('auth')) {
+                socket.on('update', (data) => {
+                    if (db[data.id]) {
+                        db[data.id].usada = data.e.usada;
+                        db[data.id].hora = data.e.hora;
+                        db[data.id].validadoPor = data.e.validadoPor;
+                        save();
+                        actualizarContador();
+                    }
+                });
+            }
+        }
+
+        // --- 3. EL CORAZÓN: VALIDACIÓN Y FICHA ÉLITE ---
+        function validarEntrada(id) {
+            id = String(id || "").trim().toUpperCase();
+            if (!id) return;
+            const e = db[id];
+            
+            if (!e) {
+                document.getElementById('snd-err').play();
+                showModal(null, "NO REGISTRADO", "bg-red-600");
+                return;
+            }
+
+            const now = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+            
+            if (e.usada) {
+                document.getElementById('snd-warn').play();
+                showModal(e, "YA INGRESÓ", "bg-yellow-500 text-black");
+            } else {
+                document.getElementById('snd-ok').play();
+                e.usada = true;
+                e.hora = now;
+                e.validadoPor = staffName;
+                save();
+                enviarAServidor(id, e);
+                showModal(e, "ACEPTADO", "bg-green-600 text-white");
+                actualizarMiniHistorial(e);
+                actualizarContador();
+            }
+            document.getElementById('manual-input').value = "";
+        }
+
+        function showModal(e, status, colorClass) {
+            const container = document.getElementById('modal-content');
+            if (!e) {
+                container.innerHTML = `<div class="${colorClass} p-8 rounded-3xl text-center shadow-2xl"><h2 class="text-white font-black italic text-3xl uppercase">RECHAZADO</h2><p class="mt-2 font-bold opacity-80">CÓDIGO NO EXISTE</p></div>`;
+            } else {
+                const colores = { "GENERAL": "bg-red-600", "VIP": "bg-purple-700", "VIP PREMIUM UNIDAD": "bg-blue-600", "MESAS VIP PREMIUM": "bg-green-700" };
+                const bgTipo = colores[e.tipo] || "bg-zinc-800";
+                
+                container.innerHTML = `
+                    <div class="${colorClass} p-6 rounded-3xl text-center shadow-xl mb-4">
+                        <h2 class="font-black text-4xl italic uppercase tracking-tighter">${status}</h2>
+                        <p class="text-sm font-bold opacity-80">${e.usada ? 'HORA: ' + e.hora : 'BIENVENIDO'}</p>
+                    </div>
+                    <div class="premium-card p-6 rounded-[2.5rem] space-y-4 border-zinc-800">
+                        <div class="text-center pb-2 border-b border-zinc-800">
+                            <p class="text-2xl font-black uppercase text-white">${e.nombre} ${e.apellido}</p>
+                            <p class="text-yellow-500 font-black text-xs tracking-[0.2em] mt-1">${e.cedula}</p>
+                        </div>
+                        <div class="grid grid-cols-2 gap-3">
+                            <div class="bg-zinc-900 p-3 rounded-2xl border border-zinc-800 text-center">
+                                <p class="text-[8px] text-zinc-500 font-black uppercase mb-1">Entrada</p>
+                                <p class="text-white font-black text-sm italic text-yellow-500">${e.nro}</p>
+                            </div>
+                            <div class="bg-zinc-900 p-3 rounded-2xl border border-zinc-800 text-center">
+                                <p class="text-[8px] text-zinc-500 font-black uppercase mb-1">Teléfono</p>
+                                <p class="text-white font-black text-[10px]">${e.tlf}</p>
+                            </div>
+                        </div>
+                        <div class="${bgTipo} p-4 rounded-2xl text-center shadow-lg">
+                            <p class="text-xl font-black text-white italic uppercase">${e.tipo}</p>
+                        </div>
+                        <div class="bg-zinc-950 p-4 rounded-2xl border border-dashed border-zinc-700 text-center">
+                            <p class="text-[8px] text-zinc-500 font-black uppercase mb-1">Código QR</p>
+                            <p class="text-white font-mono font-bold tracking-widest">${e.qr}</p>
+                        </div>
+                        <div class="flex justify-between items-center px-2 pt-2">
+                            <p class="text-[9px] text-zinc-500 font-black uppercase">Vendedor: <span class="text-white">${e.vendedor}</span></p>
+                            <p class="text-[9px] text-zinc-500 font-black uppercase">Staff: <span class="text-white">${e.validadoPor || staffName}</span></p>
+                        </div>
+                    </div>`;
+            }
+            document.getElementById('modal').classList.remove('hidden');
+        }
+
+        function closeModal() { document.getElementById('modal').classList.add('hidden'); }
+
+        // --- 4. LISTA, VENDEDORES Y REPORTES ---
+        function renderList() {
+            const query = document.getElementById('search-list').value.toLowerCase();
+            const body = document.getElementById('lista-body');
+            body.innerHTML = "";
+            
+            const invitados = Object.values(db).filter(i => {
+                const match = (i.nombre + i.apellido + i.cedula + i.qr).toLowerCase().includes(query);
+                if (filtroLista === 'ausentes') return match && !i.usada;
+                if (filtroLista === 'adentro') return match && i.usada;
+                return match;
+            });
+
+            invitados.forEach(i => {
+                const colores = { "GENERAL": "text-red-500", "VIP": "text-purple-500", "VIP PREMIUM UNIDAD": "text-blue-500", "MESAS VIP PREMIUM": "text-green-500" };
+                const row = document.createElement('tr');
+                row.className = "active:bg-zinc-800 transition-colors cursor-pointer";
+                row.onclick = () => showModal(i, i.usada ? "INFO" : "PENDIENTE", i.usada ? "bg-zinc-800" : "bg-blue-900");
+                row.innerHTML = `
+                    <td class="p-4">
+                        <p class="font-black text-sm uppercase leading-none">${i.nombre} ${i.apellido}</p>
+                        <p class="text-[9px] font-bold mt-1 ${colores[i.tipo] || 'text-zinc-500'} italic">${i.tipo} • ${i.qr}</p>
+                    </td>
+                    <td class="p-4 text-right">
+                        <span class="text-[10px] font-black ${i.usada ? 'text-green-500' : 'text-zinc-600'}">${i.usada ? '● ADENTRO' : '○ AUSENTE'}</span>
+                    </td>`;
+                body.appendChild(row);
+            });
+        }
+
+        function renderVendedores() {
+            const container = document.getElementById('vendedores-container');
+            container.innerHTML = "";
+            const stats = {};
+            Object.values(db).forEach(i => {
+                if (!stats[i.vendedor]) stats[i.vendedor] = { total: 0, in: 0 };
+                stats[i.vendedor].total++;
+                if (i.usada) stats[i.vendedor].in++;
+            });
+
+            Object.keys(stats).sort((a,b) => stats[b].total - stats[a].total).forEach(v => {
+                const porc = Math.round((stats[v].in / stats[v].total) * 100) || 0;
+                container.innerHTML += `
+                    <div class="bg-zinc-900/80 p-5 rounded-3xl border border-zinc-800 shadow-xl">
+                        <div class="flex justify-between items-end mb-3">
+                            <div><p class="text-yellow-500 font-black italic uppercase text-lg leading-none">${v}</p><p class="text-[9px] text-zinc-500 font-bold mt-1 tracking-widest">${stats[v].in} DE ${stats[v].total} INVITADOS</p></div>
+                            <p class="text-2xl font-black italic text-white">${porc}%</p>
+                        </div>
+                        <div class="w-full bg-zinc-800 h-2 rounded-full overflow-hidden"><div class="bg-blue-600 h-full transition-all duration-1000" style="width: ${porc}%"></div></div>
+                    </div>`;
+            });
+        }
+
+        function renderReport() {
+            const ctxT = document.getElementById('chart-tipo').getContext('2d');
+            const tipos = {};
+            Object.values(db).forEach(i => { tipos[i.tipo] = (tipos[i.tipo] || 0) + 1; });
+            
+            if(window.chartT) window.chartT.destroy();
+            window.chartT = new Chart(ctxT, {
+                type: 'doughnut',
+                data: {
+                    labels: Object.keys(tipos),
+                    datasets: [{
+                        data: Object.values(tipos),
+                        backgroundColor: ['#ef4444', '#a855f7', '#3b82f6', '#22c55e', '#eab308'],
+                        borderWidth: 0
+                    }]
+                },
+                options: { plugins: { legend: { position: 'bottom', labels: { color: '#666', font: { weight: 'bold', size: 10 } } } } }
+            });
+        }
+
+        // --- 5. UTILIDADES Y SYNC ---
+        function actualizarContador() {
+            const total = Object.values(db).length;
+            const adentro = Object.values(db).filter(i => i.usada).length;
+            document.getElementById('counter').innerText = `${adentro} / ${total} ADENTRO`;
+            
+            const cats = ["GENERAL", "VIP", "VIP PREMIUM UNIDAD", "MESAS VIP PREMIUM"];
+            const ids = ["stat-gen", "stat-vip", "stat-prem", "stat-mesas"];
+            cats.forEach((c, idx) => {
+                const totalCat = Object.values(db).filter(i => i.tipo === c).length;
+                const inCat = Object.values(db).filter(i => i.tipo === c && i.usada).length;
+                document.getElementById(ids[idx]).innerText = `${inCat}/${totalCat}`;
+            });
+        }
+
+        function actualizarMiniHistorial(e) {
+            const list = document.getElementById('history-list');
+            if (list.children[0]?.innerText.includes("Esperando")) list.innerHTML = "";
+            const li = document.createElement('li');
+            li.className = "bg-zinc-900 p-3 rounded-xl border-l-4 border-yellow-500 text-[10px] flex justify-between animate-pulse";
+            li.innerHTML = `<span><b class="text-white uppercase">${e.nombre}</b></span> <span class="text-zinc-500 font-bold">${e.hora}</span>`;
+            if (list.children.length >= 10) list.removeChild(list.lastChild);
+            list.insertBefore(li, list.firstChild);
+        }
+
+        async function sincronizarConGoogle() {
+            try {
+                const res = await fetch(CLOUD_URL);
+                const csv = await res.text();
+                Papa.parse(csv, {
+                    header: true, skipEmptyLines: true,
+                    complete: (results) => {
+                        results.data.forEach(row => {
+                            const qr = String(row['Codigo QR'] || "").trim().toUpperCase();
+                            if (qr) {
+                                if (!db[qr]) {
+                                    db[qr] = {
+                                        nro: row['Nro. de Entrada'] || "#000",
+                                        nombre: row['Nombre'] || "N/A",
+                                        apellido: row['Apellido'] || "",
+                                        cedula: row['Cedula'] || "N/A",
+                                        tlf: row['Telefono'] || "N/A",
+                                        tipo: String(row['Tipo'] || "").trim().toUpperCase(),
+                                        vendedor: row['Vendedor'] || "N/A",
+                                        qr: qr,
+                                        usada: false,
+                                        hora: null,
+                                        validadoPor: ""
+                                    };
+                                }
+                            }
+                        });
+                        save();
+                        actualizarContador();
+                        if (filtroLista !== 'todos') renderList();
+                    }
+                });
+            } catch (e) { console.warn("Offline: Usando datos locales"); }
+        }
+
+        function startScanner() {
+            html5QrCode = new Html5Qrcode("reader");
+            html5QrCode.start({ facingMode: "environment" }, { fps: 15, qrbox: 250 }, (text) => {
+                validarEntrada(text);
+                html5QrCode.pause();
+                setTimeout(() => html5QrCode.resume(), 3000);
+            });
+        }
+
+        function showTab(t) {
+            const tabs = ['scan', 'list', 'sellers', 'report', 'settings'];
+            tabs.forEach(tab => {
+                document.getElementById('tab-' + tab).classList.toggle('hidden', tab !== t);
+                document.getElementById('btn-' + tab).classList.toggle('text-yellow-500', tab === t);
+                document.getElementById('btn-' + tab).classList.toggle('text-zinc-500', tab !== t);
+            });
+            if (t === 'list') renderList();
+            if (t === 'sellers') renderVendedores();
+            if (t === 'report') renderReport();
+        }
+
+        function cambiarFiltro(f) {
+            filtroLista = f;
+            ['todos', 'ausentes', 'adentro'].forEach(btn => {
+                document.getElementById('filter-' + btn).className = btn === f ? 
+                    "bg-yellow-500 text-black px-5 py-2 rounded-full text-[10px] font-black uppercase italic" : 
+                    "bg-zinc-800 text-zinc-500 px-5 py-2 rounded-full text-[10px] font-black uppercase italic";
+            });
+            renderList();
+        }
+
+        function enviarAServidor(id, e) {
+            socket.emit('check-in', { id, e });
+        }
+
+        function save() { localStorage.setItem('p54_db_final', JSON.stringify(db)); }
+        
+        function resetAsistencia() {
+            if (confirm("¿ESTÁS SEGURO, DANIEL? ESTO BORRARÁ LA ASISTENCIA LOCAL.")) {
+                localStorage.clear();
+                location.reload();
+            }
+        }
+    </script>
+</body>
+</html>
